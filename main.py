@@ -1,119 +1,81 @@
-import csv
+from datetime import date
 from pathlib import Path
 
+from storage import append_expense, export_report, load_expenses
+from tracker import Expense, ExpenseTracker
 
-def load_expenses(path):
-    """Load expenses from a CSV file and convert amount values to floats."""
-    expenses = []
-    with open(path, "r", newline="", encoding="utf-8") as file:
-        reader = csv.DictReader(file)
-        for row in reader:
-            row["amount"] = float(row["amount"])
-            expenses.append(row)
-    return expenses
+PROJECT_DIR = Path(__file__).resolve().parent
+CSV_PATH = PROJECT_DIR / "data" / "expenses.csv"
+REPORT_PATH = PROJECT_DIR / "report.json"
 
 
-def total_spent(expenses):
-    """Return the sum of all expense amounts."""
-    return sum(expense["amount"] for expense in expenses)
-
-
-def totals_by_category(expenses):
-    """Return a dictionary mapping each category to its total spending."""
-    totals = {}
-    for expense in expenses:
-        category = expense["category"]
-        totals[category] = totals.get(category, 0.0) + expense["amount"]
-    return totals
-
-
-def biggest_expense(expenses):
-    """Return the expense row with the largest amount, or None if empty."""
+def print_expenses(expenses):
     if not expenses:
-        return None
-    return max(expenses, key=lambda expense: expense["amount"])
-
-
-def totals_by_month(expenses):
-    """Return a dictionary mapping YYYY-MM strings to monthly spending totals."""
-    totals = {}
+        print("No expenses found.")
+        return
+    print(f"{'DATE':<12} {'CATEGORY':<14} {'DESCRIPTION':<30} {'AMOUNT':>10}")
+    print("-" * 72)
     for expense in expenses:
-        month = expense["date"][:7]
-        totals[month] = totals.get(month, 0.0) + expense["amount"]
-    return totals
+        print(expense)
 
 
-def show_all(expenses):
-    print()
-    print(f'{"DATE":<12} {"CATEGORY":<14} {"DESCRIPTION":<24} {"AMOUNT":>10}')
-    print("-" * 64)
-    for expense in expenses:
-        print(
-            f'{expense["date"]:<12} '
-            f'{expense["category"]:<14} '
-            f'{expense["description"]:<24} '
-            f'{expense["amount"]:>10.2f}'
-        )
-
-
-def show_category_totals(expenses):
-    print()
-    print(f'{"CATEGORY":<14} {"TOTAL":>10}')
-    print("-" * 26)
-    for category, amount in sorted(totals_by_category(expenses).items()):
-        print(f'{category:<14} {amount:>10.2f}')
-
-
-def show_monthly_totals(expenses):
-    print()
-    print(f'{"MONTH":<12} {"TOTAL":>10}')
-    print("-" * 24)
-    for month, amount in sorted(totals_by_month(expenses).items()):
-        print(f'{month:<12} {amount:>10.2f}')
+def ask_amount():
+    while True:
+        try:
+            amount = float(input("Amount: ").strip())
+            if amount < 0:
+                print("Amount cannot be negative. Try again.")
+                continue
+            return amount
+        except ValueError:
+            print("Please enter a valid number, for example 125.50.")
 
 
 def main():
-    csv_file = Path(__file__).parent / "data" / "expenses.csv"
-    expenses = load_expenses(csv_file)
-
-    # Step-by-step checks: print each result before using the menu.
-    print("Loaded expenses:")
-    print(expenses)
-    print(f"Total spent: {total_spent(expenses):.2f}")
-    print("Totals by category:")
-    print(totals_by_category(expenses))
+    expenses, skipped = load_expenses(CSV_PATH)
+    tracker = ExpenseTracker(expenses, skipped)
+    print(f"Loaded {len(tracker.expenses)} expenses. Skipped {skipped} invalid row(s).")
 
     while True:
         print("\n===== EXPENSE TRACKER =====")
-        print("1) Show all")
-        print("2) Totals by category")
-        print("3) Biggest expense")
-        print("4) Totals by month")
-        print("5) Quit")
-
-        choice = input("Choose an option (1-5): ").strip()
+        print("1) Show all\n2) Total spent\n3) Totals by category")
+        print("4) Biggest expense\n5) Add expense\n6) Search")
+        print("7) Export report\n8) Quit")
+        choice = input("Choose an option: ").strip()
 
         if choice == "1":
-            show_all(expenses)
+            print_expenses(tracker.expenses)
         elif choice == "2":
-            show_category_totals(expenses)
+            print(f"Total spent: {tracker.total_spent():.2f}")
         elif choice == "3":
-            expense = biggest_expense(expenses)
-            if expense is None:
-                print("No expenses found.")
-            else:
-                print(
-                    f'Biggest expense: {expense["description"]} '
-                    f'({expense["category"]}) - {expense["amount"]:.2f} '
-                    f'on {expense["date"]}'
-                )
+            for category, amount in sorted(tracker.totals_by_category().items()):
+                print(f"{category:<14} {amount:>10.2f}")
         elif choice == "4":
-            show_monthly_totals(expenses)
+            biggest = tracker.biggest_expense()
+            print(biggest if biggest else "No expenses available.")
         elif choice == "5":
+            expense_date = input(f"Date (YYYY-MM-DD) [{date.today().isoformat()}]: ").strip() or date.today().isoformat()
+            category = input("Category: ").strip()
+            description = input("Description: ").strip()
+            if not category or not description:
+                print("Category and description cannot be blank.")
+                continue
+            expense = Expense(expense_date, category, description, ask_amount())
+            append_expense(CSV_PATH, expense)
+            tracker.add_expense(expense)
+            print("Expense added and saved.")
+        elif choice == "6":
+            matches = tracker.search(input("Search description for: "))
+            print(f"Found {len(matches)} match(es).")
+            print_expenses(matches)
+        elif choice == "7":
+            export_report(REPORT_PATH, tracker.totals_by_category())
+            print(f"Report exported to {REPORT_PATH.name}.")
+        elif choice == "8":
             print("Goodbye!")
             break
         else:
-            print("Invalid choice. Please enter 1, 2, 3, 4, or 5.")
+            print("Invalid option. Please choose 1-8.")
 
 
 if __name__ == "__main__":
