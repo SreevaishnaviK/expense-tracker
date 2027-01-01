@@ -1,43 +1,25 @@
-# Expense Tracker
+# Expense Tracker — Week 2
 
-A small command-line expense tracker built with Python's standard library.
+An object-oriented command-line expense tracker built with Python's standard library.
 
 ## Project structure
-
-```text
-expense_tracker/
-├── main.py
-├── README.md
-└── data/
-    └── expenses.csv
-```
-
-## Requirements
-
-- Python 3.8 or newer
-- No third-party packages required
+- `main.py` — menu and user interaction
+- `tracker.py` — `Expense` and `ExpenseTracker` classes
+- `storage.py` — CSV loading/saving and JSON export
+- `data/expenses.csv` — sample expense data
+- `report.json` — generated category report
 
 ## Run
-
-From the project folder, run:
+Requires Python 3.8 or newer. No third-party packages are needed.
 
 ```bash
 python main.py
 ```
 
-The program loads `data/expenses.csv`, prints basic checks for the loader and
-calculation functions, and then displays a menu:
-
-1. Show all expenses
-2. Show totals by category
-3. Show the biggest expense
-4. Show totals by month (`YYYY-MM`)
-5. Quit
-
-## CSV format
-
-The CSV file uses these columns:
-
-`date,category,description,amount`
-
-Amounts are converted to `float` when the file is loaded.
+## Features
+- Load CSV rows and skip blank or invalid amounts, reporting the skipped count
+- Normalise category whitespace and capitalisation
+- Show all expenses, total spending, category totals and biggest expense
+- Add expenses with amount validation and save them to CSV
+- Search descriptions without case sensitivity
+- Export category totals to `report.json`
